@@ -25,6 +25,23 @@ app.get('/health', async (req, res) => {
   }
 });
 
+app.get('/api/leaderboard', async (req, res) => {
+  const today = new Date().toISOString().slice(0, 10);
+  const { rows } = await pool.query(
+    `SELECT
+       ROW_NUMBER() OVER (ORDER BY gs.attempts ASC, (gs.solved_at - gs.started_at) ASC) AS rank,
+       u.display_name,
+       gs.attempts,
+       EXTRACT(EPOCH FROM (gs.solved_at - gs.started_at))::INT AS time_to_solve
+     FROM game_sessions gs
+     JOIN users u ON gs.user_id = u.telegram_id
+     WHERE gs.solved = true AND gs.date = $1
+     ORDER BY gs.attempts ASC, (gs.solved_at - gs.started_at) ASC`,
+    [today]
+  );
+  res.json({ leaderboard: rows });
+});
+
 // All /api routes require valid Telegram initData
 app.use('/api', telegramAuth);
 

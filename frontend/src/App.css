@@ -163,6 +163,91 @@
   font-weight: 600;
 }
 
+.game-tabs {
+  display: flex;
+  gap: 4px;
+  margin-top: 16px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0;
+}
+
+.game-tab {
+  padding: 8px 20px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color 0.15s, border-color 0.15s;
+
+  &:hover {
+    color: var(--text-h);
+  }
+}
+
+.game-tab--active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+
+.leaderboard {
+  flex: 1;
+  padding: 24px 0;
+}
+
+.leaderboard-title {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0 0 16px;
+  text-align: center;
+}
+
+.leaderboard-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.leaderboard-table th {
+  text-align: left;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+}
+
+.leaderboard-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-h);
+}
+
+.leaderboard-rank {
+  font-weight: 700;
+  width: 40px;
+}
+
+.leaderboard-name {
+  flex: 1;
+}
+
+.leaderboard-attempts,
+.leaderboard-time {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.leaderboard-row--top-1 td { color: #f59e0b; }
+.leaderboard-row--top-2 td { color: #94a3b8; }
+.leaderboard-row--top-3 td { color: #b45309; }
+
 .game-submit {
   padding: 10px 20px;
   border-radius: 8px;

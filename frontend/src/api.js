@@ -46,3 +46,9 @@ export async function postGuess(guess) {
   if (!res.ok) throw new Error(data.error || 'Request failed');
   return data;
 }
+
+export async function fetchLeaderboard() {
+  const res = await fetch('/api/leaderboard');
+  if (!res.ok) throw new Error('Failed to load leaderboard');
+  return res.json();
+}
