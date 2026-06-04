@@ -145,6 +145,24 @@
   }
 }
 
+.question-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text);
+  padding: 0 2px;
+}
+
+.word-count--over {
+  color: #ef4444;
+  font-weight: 600;
+}
+
+.rate-limit--exhausted {
+  color: #ef4444;
+  font-weight: 600;
+}
+
 .game-submit {
   padding: 10px 20px;
   border-radius: 8px;

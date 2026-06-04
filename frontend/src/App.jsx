@@ -2,6 +2,13 @@ import { useState, useEffect, useRef } from 'react'
 import { fetchSession, postQuestion, postGuess } from './api'
 import './App.css'
 
+const MAX_WORDS = 30
+const RATE_LIMIT = 30
+
+function wordCount(text) {
+  return text.trim() ? text.trim().split(/\s+/).length : 0
+}
+
 function App() {
   const [questions, setQuestions] = useState([])
   const [session, setSession] = useState(null)
@@ -12,13 +19,15 @@ function App() {
   const [guessInput, setGuessInput] = useState('')
   const [guessLoading, setGuessLoading] = useState(false)
   const [guessFeedback, setGuessFeedback] = useState(null)
+  const [questionsRemaining, setQuestionsRemaining] = useState(RATE_LIMIT)
   const listEndRef = useRef(null)
 
   useEffect(() => {
     fetchSession()
-      .then(({ session, questions }) => {
+      .then(({ session, questions, questionsRemaining }) => {
         setSession(session)
         setQuestions(questions)
+        if (questionsRemaining !== undefined) setQuestionsRemaining(questionsRemaining)
       })
       .catch(() => setError('Failed to load session'))
       .finally(() => setInitializing(false))
@@ -32,18 +41,29 @@ function App() {
     e.preventDefault()
     const q = input.trim()
     if (!q || loading) return
+    if (wordCount(q) > MAX_WORDS) {
+      setError(`Question must be ${MAX_WORDS} words or fewer`)
+      return
+    }
     setInput('')
     setLoading(true)
     setError(null)
     try {
-      const { answer } = await postQuestion(q)
+      const { answer, questionsRemaining: remaining } = await postQuestion(q)
       setQuestions(prev => [...prev, { question: q, answer, asked_at: new Date().toISOString() }])
+      if (remaining !== undefined) setQuestionsRemaining(remaining)
       if (!session) {
         const { session: s } = await fetchSession()
         setSession(s)
       }
     } catch (err) {
-      setError(err.message)
+      if (err.retryAfter) {
+        const mins = Math.ceil(err.retryAfter / 60)
+        setError(`Rate limit reached. Try again in ${mins} minute${mins !== 1 ? 's' : ''}.`)
+        setQuestionsRemaining(0)
+      } else {
+        setError(err.message)
+      }
     } finally {
       setLoading(false)
     }
@@ -135,19 +155,28 @@ function App() {
             className="game-input"
             type="text"
             value={input}
-            onChange={e => setInput(e.target.value)}
+            onChange={e => { setInput(e.target.value); setError(null) }}
             placeholder="Ask a yes/no question…"
-            disabled={loading || isSolved}
+            disabled={loading || isSolved || questionsRemaining === 0}
             autoFocus
           />
           <button
             className="game-submit"
             type="submit"
-            disabled={loading || !input.trim() || isSolved}
+            disabled={loading || !input.trim() || isSolved || questionsRemaining === 0 || wordCount(input) > MAX_WORDS}
           >
             {loading ? '…' : 'Ask'}
           </button>
         </form>
+
+        <div className="question-meta">
+          <span className={`word-count ${wordCount(input) > MAX_WORDS ? 'word-count--over' : ''}`}>
+            {wordCount(input)}/{MAX_WORDS} words
+          </span>
+          <span className={`rate-limit ${questionsRemaining === 0 ? 'rate-limit--exhausted' : ''}`}>
+            {questionsRemaining} question{questionsRemaining !== 1 ? 's' : ''} left this hour
+          </span>
+        </div>
       </div>
     </div>
   )

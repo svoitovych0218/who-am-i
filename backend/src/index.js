@@ -35,22 +35,29 @@ app.get('/api/session', async (req, res) => {
   const userId = req.telegramUser.id;
   const today = new Date().toISOString().slice(0, 10);
 
-  const { rows: sessionRows } = await pool.query(
-    'SELECT * FROM game_sessions WHERE user_id = $1 AND date = $2',
-    [userId, today]
-  );
+  const [sessionResult, rateResult] = await Promise.all([
+    pool.query('SELECT * FROM game_sessions WHERE user_id = $1 AND date = $2', [userId, today]),
+    pool.query(
+      `SELECT COUNT(*) AS count FROM questions q
+       JOIN game_sessions gs ON q.session_id = gs.id
+       WHERE gs.user_id = $1 AND q.asked_at > NOW() - INTERVAL '1 hour'`,
+      [userId]
+    ),
+  ]);
 
-  if (sessionRows.length === 0) {
-    return res.json({ session: null, questions: [] });
+  const questionsRemaining = Math.max(0, 30 - parseInt(rateResult.rows[0].count, 10));
+
+  if (sessionResult.rows.length === 0) {
+    return res.json({ session: null, questions: [], questionsRemaining });
   }
 
-  const session = sessionRows[0];
+  const session = sessionResult.rows[0];
   const { rows: questionRows } = await pool.query(
     'SELECT question, answer, asked_at FROM questions WHERE session_id = $1 ORDER BY asked_at ASC',
     [session.id]
   );
 
-  res.json({ session, questions: questionRows });
+  res.json({ session, questions: questionRows, questionsRemaining });
 });
 
 app.post('/api/question', async (req, res) => {
@@ -59,6 +66,25 @@ app.post('/api/question', async (req, res) => {
 
   if (!question || typeof question !== 'string' || !question.trim()) {
     return res.status(400).json({ error: 'question is required' });
+  }
+
+  const wordCount = question.trim().split(/\s+/).length;
+  if (wordCount > 30) {
+    return res.status(400).json({ error: 'Question must be 30 words or fewer' });
+  }
+
+  const { rows: rateRows } = await pool.query(
+    `SELECT COUNT(*) AS count, MIN(q.asked_at) AS oldest
+     FROM questions q
+     JOIN game_sessions gs ON q.session_id = gs.id
+     WHERE gs.user_id = $1 AND q.asked_at > NOW() - INTERVAL '1 hour'`,
+    [userId]
+  );
+  const questionCount = parseInt(rateRows[0].count, 10);
+  if (questionCount >= 30) {
+    const oldestAskedAt = new Date(rateRows[0].oldest);
+    const retryAfter = Math.ceil(3600 - (Date.now() - oldestAskedAt.getTime()) / 1000);
+    return res.status(429).json({ error: 'Rate limit exceeded', retryAfter });
   }
 
   const today = new Date().toISOString().slice(0, 10);
@@ -106,7 +132,7 @@ app.post('/api/question', async (req, res) => {
     [session.id]
   );
 
-  res.json({ answer });
+  res.json({ answer, questionsRemaining: 30 - questionCount - 1 });
 });
 
 app.post('/api/guess', async (req, res) => {

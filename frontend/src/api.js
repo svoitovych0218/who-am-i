@@ -28,6 +28,11 @@ export async function postQuestion(question) {
     body: JSON.stringify({ question }),
   });
   const data = await res.json();
+  if (res.status === 429) {
+    const err = new Error(data.error || 'Rate limit exceeded');
+    err.retryAfter = data.retryAfter;
+    throw err;
+  }
   if (!res.ok) throw new Error(data.error || 'Request failed');
   return data;
 }
