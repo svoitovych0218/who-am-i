@@ -6,6 +6,7 @@ const { pool, checkConnection, runMigrations } = require('./db');
 const { telegramAuth } = require('./telegramAuth');
 const { getTodaysWord } = require('./dailyWords');
 const { askClaude } = require('./claudeQuestion');
+const { scheduleDailyWordCron } = require('./wordCron');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -194,6 +195,7 @@ app.get('/{*path}', (req, res) => {
 
 async function start() {
   await runMigrations();
+  scheduleDailyWordCron();
   app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
   });
