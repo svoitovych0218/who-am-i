@@ -17,4 +17,14 @@ async function checkConnection() {
   }
 }
 
-module.exports = { pool, checkConnection };
+async function runMigrations() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS users (
+      telegram_id BIGINT PRIMARY KEY,
+      username    TEXT,
+      display_name TEXT
+    )
+  `);
+}
+
+module.exports = { pool, checkConnection, runMigrations };
