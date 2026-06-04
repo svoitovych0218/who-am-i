@@ -2,6 +2,89 @@
 
 A Telegram Mini App where all players share one secret word per day. Ask natural-language Yes/No questions answered by Claude AI, then submit your final guess. A global daily leaderboard ranks players by fewest questions and fastest time.
 
+## Production Deployment (VPS)
+
+### Prerequisites
+
+- Ubuntu/Debian VPS with Docker and Docker Compose installed
+- A domain name with its DNS **A record** pointing to the VPS public IP
+- Ports 80 and 443 open in the firewall (`ufw allow 80 && ufw allow 443`)
+
+### Steps
+
+1. **Clone the repository**
+
+   ```bash
+   git clone <repo-url>
+   cd who-am-i
+   ```
+
+2. **Configure environment variables**
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   Edit `.env` and fill in real values for every variable (see table in the local section below). Set `DOMAIN` to your domain name, e.g. `DOMAIN=app.example.com`.
+
+3. **Obtain a TLS certificate from Let's Encrypt**
+
+   Run certbot in standalone mode (it spins up its own HTTP server on port 80 to complete the ACME challenge):
+
+   ```bash
+   export DOMAIN=app.example.com   # must match DOMAIN in .env
+   export EMAIL=you@example.com
+
+   mkdir -p certbot/conf certbot/www
+
+   docker run --rm \
+     -p 80:80 \
+     -v "$(pwd)/certbot/conf:/etc/letsencrypt" \
+     certbot/certbot certonly \
+       --standalone \
+       --non-interactive \
+       --agree-tos \
+       --email "$EMAIL" \
+       -d "$DOMAIN"
+   ```
+
+   The certificate is stored locally under `certbot/conf/` and mounted read-only into the nginx container.
+
+4. **Start the full stack**
+
+   ```bash
+   docker compose up -d
+   ```
+
+   This starts three services:
+   - **postgres** — PostgreSQL 16 with data persisted in the `postgres_data` Docker volume
+   - **backend** — Express API; runs database migrations automatically on startup before accepting traffic
+   - **nginx** — reverse proxy; terminates TLS on port 443 and redirects HTTP → HTTPS
+
+5. **Verify**
+
+   ```bash
+   curl https://app.example.com/health
+   # → {"status":"ok","db":"connected"}
+   ```
+
+### Renewing the TLS certificate
+
+Let's Encrypt certificates expire after 90 days. Renew with:
+
+```bash
+docker run --rm \
+  -v "$(pwd)/certbot/conf:/etc/letsencrypt" \
+  -v "$(pwd)/certbot/www:/var/www/certbot" \
+  certbot/certbot renew
+
+docker compose exec nginx nginx -s reload
+```
+
+Add this to a monthly cron job for automatic renewal.
+
+---
+
 ## Running Locally with Docker Compose
 
 ### Prerequisites
@@ -93,7 +176,10 @@ who-am-i/
 │   └── src/
 │       ├── index.js   # Server entrypoint
 │       └── db.js      # PostgreSQL connection pool
-├── docker-compose.yml # Orchestrates backend + postgres containers
+├── nginx/
+│   └── templates/
+│       └── default.conf.template  # nginx TLS + reverse proxy config
+├── docker-compose.yml # Orchestrates backend + postgres + nginx
 ├── Dockerfile         # Multi-stage build (frontend → backend)
 ├── .env.example       # Environment variable template
 └── README.md

@@ -3,3 +3,5 @@ dist/
 .env
 *.local
 .DS_Store
+certbot/conf/
+certbot/www/

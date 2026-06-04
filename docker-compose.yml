@@ -3,23 +3,21 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    ports:
-      - "${PORT:-3000}:${PORT:-3000}"
     env_file:
       - .env
     environment:
-      - DB_HOST=db
+      - DB_HOST=postgres
     depends_on:
-      db:
+      postgres:
         condition: service_healthy
     restart: unless-stopped
 
-  db:
+  postgres:
     image: postgres:16-alpine
     environment:
       POSTGRES_DB: ${DB_NAME:-whoami}
       POSTGRES_USER: ${DB_USER:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -27,6 +25,22 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/templates:/etc/nginx/templates:ro
+      - ./certbot/www:/var/www/certbot:ro
+      - ./certbot/conf:/etc/letsencrypt:ro
+    environment:
+      - DOMAIN=${DOMAIN}
+      - NGINX_ENVSUBST_TEMPLATE_VARS=DOMAIN
+    depends_on:
+      - backend
     restart: unless-stopped
 
 volumes:
