@@ -31,6 +31,27 @@ async function runMigrations() {
       word TEXT NOT NULL
     )
   `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS game_sessions (
+      id          SERIAL PRIMARY KEY,
+      user_id     BIGINT NOT NULL REFERENCES users(telegram_id),
+      date        DATE NOT NULL,
+      attempts    INT NOT NULL DEFAULT 0,
+      solved      BOOLEAN NOT NULL DEFAULT FALSE,
+      started_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      solved_at   TIMESTAMPTZ,
+      UNIQUE (user_id, date)
+    )
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS questions (
+      id         SERIAL PRIMARY KEY,
+      session_id INT NOT NULL REFERENCES game_sessions(id),
+      question   TEXT NOT NULL,
+      answer     TEXT NOT NULL,
+      asked_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
 }
 
 module.exports = { pool, checkConnection, runMigrations };

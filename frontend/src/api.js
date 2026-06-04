@@ -15,3 +15,19 @@ export async function apiFetch(url, options = {}) {
 
   return fetch(url, { ...options, headers });
 }
+
+export async function fetchSession() {
+  const res = await apiFetch('/api/session');
+  if (!res.ok) throw new Error('Failed to load session');
+  return res.json();
+}
+
+export async function postQuestion(question) {
+  const res = await apiFetch('/api/question', {
+    method: 'POST',
+    body: JSON.stringify({ question }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}

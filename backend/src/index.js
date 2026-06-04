@@ -2,8 +2,10 @@ require('dotenv').config();
 
 const express = require('express');
 const path = require('path');
-const { checkConnection, runMigrations } = require('./db');
+const { pool, checkConnection, runMigrations } = require('./db');
 const { telegramAuth } = require('./telegramAuth');
+const { getTodaysWord } = require('./dailyWords');
+const { askClaude } = require('./claudeQuestion');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -27,6 +29,84 @@ app.use('/api', telegramAuth);
 
 app.get('/api/me', (req, res) => {
   res.json({ user: req.telegramUser });
+});
+
+app.get('/api/session', async (req, res) => {
+  const userId = req.telegramUser.id;
+  const today = new Date().toISOString().slice(0, 10);
+
+  const { rows: sessionRows } = await pool.query(
+    'SELECT * FROM game_sessions WHERE user_id = $1 AND date = $2',
+    [userId, today]
+  );
+
+  if (sessionRows.length === 0) {
+    return res.json({ session: null, questions: [] });
+  }
+
+  const session = sessionRows[0];
+  const { rows: questionRows } = await pool.query(
+    'SELECT question, answer, asked_at FROM questions WHERE session_id = $1 ORDER BY asked_at ASC',
+    [session.id]
+  );
+
+  res.json({ session, questions: questionRows });
+});
+
+app.post('/api/question', async (req, res) => {
+  const userId = req.telegramUser.id;
+  const { question } = req.body;
+
+  if (!question || typeof question !== 'string' || !question.trim()) {
+    return res.status(400).json({ error: 'question is required' });
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+
+  const word = await getTodaysWord();
+  if (!word) {
+    return res.status(503).json({ error: 'No word available for today' });
+  }
+
+  const { rows: sessionRows } = await pool.query(
+    'SELECT * FROM game_sessions WHERE user_id = $1 AND date = $2',
+    [userId, today]
+  );
+
+  let session;
+  if (sessionRows.length === 0) {
+    const { rows } = await pool.query(
+      'INSERT INTO game_sessions (user_id, date) VALUES ($1, $2) RETURNING *',
+      [userId, today]
+    );
+    session = rows[0];
+  } else {
+    session = sessionRows[0];
+  }
+
+  if (session.solved) {
+    return res.status(400).json({ error: 'Session already solved' });
+  }
+
+  let answer;
+  try {
+    answer = await askClaude(word, question.trim());
+  } catch (err) {
+    console.error('Claude error:', err.message);
+    return res.status(500).json({ error: 'Failed to get answer from Claude' });
+  }
+
+  await pool.query(
+    'INSERT INTO questions (session_id, question, answer) VALUES ($1, $2, $3)',
+    [session.id, question.trim(), answer]
+  );
+
+  await pool.query(
+    'UPDATE game_sessions SET attempts = attempts + 1 WHERE id = $1',
+    [session.id]
+  );
+
+  res.json({ answer });
 });
 
 // Fallback: serve index.html for all non-API routes (SPA support)
