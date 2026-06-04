@@ -95,16 +95,32 @@
   color: #ef4444;
   font-size: 14px;
   text-align: center;
-  margin: 0 0 8px;
+  margin: 0;
 }
+
+.game-bottom {
+  position: sticky;
+  bottom: 0;
+  background: var(--bg);
+  padding: 12px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.guess-feedback {
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  margin: 0;
+}
+
+.guess-feedback--correct { color: #22c55e; }
+.guess-feedback--wrong { color: #ef4444; }
 
 .game-form {
   display: flex;
   gap: 8px;
-  position: sticky;
-  bottom: 0;
-  padding: 12px 0 0;
-  background: var(--bg);
 }
 
 .game-input {

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { fetchSession, postQuestion } from './api'
+import { fetchSession, postQuestion, postGuess } from './api'
 import './App.css'
 
 function App() {
@@ -9,6 +9,9 @@ function App() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [initializing, setInitializing] = useState(true)
+  const [guessInput, setGuessInput] = useState('')
+  const [guessLoading, setGuessLoading] = useState(false)
+  const [guessFeedback, setGuessFeedback] = useState(null)
   const listEndRef = useRef(null)
 
   useEffect(() => {
@@ -46,6 +49,28 @@ function App() {
     }
   }
 
+  async function handleGuess(e) {
+    e.preventDefault()
+    const g = guessInput.trim()
+    if (!g || guessLoading) return
+    setGuessLoading(true)
+    setGuessFeedback(null)
+    try {
+      const { correct } = await postGuess(g)
+      if (correct) {
+        setGuessFeedback('correct')
+        setSession(prev => ({ ...prev, solved: true, solved_at: new Date().toISOString() }))
+      } else {
+        setGuessFeedback('wrong')
+        setGuessInput('')
+      }
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setGuessLoading(false)
+    }
+  }
+
   if (initializing) {
     return <div className="game-loading">Loading…</div>
   }
@@ -74,30 +99,56 @@ function App() {
         <div ref={listEndRef} />
       </div>
 
-      {isSolved && (
-        <div className="game-solved">You solved it!</div>
-      )}
+      <div className="game-bottom">
+        {isSolved && (
+          <div className="game-solved">You solved it!</div>
+        )}
 
-      {error && <p className="game-error">{error}</p>}
+        {guessFeedback && (
+          <p className={`guess-feedback guess-feedback--${guessFeedback}`}>
+            {guessFeedback === 'correct' ? 'Correct!' : 'Wrong, try again'}
+          </p>
+        )}
 
-      <form className="game-form" onSubmit={handleSubmit}>
-        <input
-          className="game-input"
-          type="text"
-          value={input}
-          onChange={e => setInput(e.target.value)}
-          placeholder="Ask a yes/no question…"
-          disabled={loading || isSolved}
-          autoFocus
-        />
-        <button
-          className="game-submit"
-          type="submit"
-          disabled={loading || !input.trim() || isSolved}
-        >
-          {loading ? '…' : 'Ask'}
-        </button>
-      </form>
+        <form className="game-form" onSubmit={handleGuess}>
+          <input
+            className="game-input"
+            type="text"
+            value={guessInput}
+            onChange={e => setGuessInput(e.target.value)}
+            placeholder="Guess the word…"
+            disabled={guessLoading || isSolved}
+          />
+          <button
+            className="game-submit"
+            type="submit"
+            disabled={guessLoading || !guessInput.trim() || isSolved}
+          >
+            {guessLoading ? '…' : 'Guess'}
+          </button>
+        </form>
+
+        {error && <p className="game-error">{error}</p>}
+
+        <form className="game-form" onSubmit={handleSubmit}>
+          <input
+            className="game-input"
+            type="text"
+            value={input}
+            onChange={e => setInput(e.target.value)}
+            placeholder="Ask a yes/no question…"
+            disabled={loading || isSolved}
+            autoFocus
+          />
+          <button
+            className="game-submit"
+            type="submit"
+            disabled={loading || !input.trim() || isSolved}
+          >
+            {loading ? '…' : 'Ask'}
+          </button>
+        </form>
+      </div>
     </div>
   )
 }

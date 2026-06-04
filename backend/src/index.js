@@ -109,6 +109,58 @@ app.post('/api/question', async (req, res) => {
   res.json({ answer });
 });
 
+app.post('/api/guess', async (req, res) => {
+  const userId = req.telegramUser.id;
+  const { guess } = req.body;
+
+  if (!guess || typeof guess !== 'string' || !guess.trim()) {
+    return res.status(400).json({ error: 'guess is required' });
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  const word = await getTodaysWord();
+
+  if (!word) {
+    return res.status(503).json({ error: 'No word available for today' });
+  }
+
+  const { rows: sessionRows } = await pool.query(
+    'SELECT * FROM game_sessions WHERE user_id = $1 AND date = $2',
+    [userId, today]
+  );
+
+  let session;
+  if (sessionRows.length === 0) {
+    const { rows } = await pool.query(
+      'INSERT INTO game_sessions (user_id, date) VALUES ($1, $2) RETURNING *',
+      [userId, today]
+    );
+    session = rows[0];
+  } else {
+    session = sessionRows[0];
+  }
+
+  if (session.solved) {
+    return res.status(400).json({ error: 'Session already solved' });
+  }
+
+  const correct = guess.trim().toLowerCase() === word.toLowerCase();
+
+  if (correct) {
+    await pool.query(
+      'UPDATE game_sessions SET solved = true, solved_at = NOW(), attempts = attempts + 1 WHERE id = $1',
+      [session.id]
+    );
+    return res.json({ correct: true });
+  }
+
+  await pool.query(
+    'UPDATE game_sessions SET attempts = attempts + 1 WHERE id = $1',
+    [session.id]
+  );
+  return res.json({ correct: false });
+});
+
 // Fallback: serve index.html for all non-API routes (SPA support)
 app.get('/{*path}', (req, res) => {
   res.sendFile(path.join(distPath, 'index.html'));

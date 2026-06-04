@@ -31,3 +31,13 @@ export async function postQuestion(question) {
   if (!res.ok) throw new Error(data.error || 'Request failed');
   return data;
 }
+
+export async function postGuess(guess) {
+  const res = await apiFetch('/api/guess', {
+    method: 'POST',
+    body: JSON.stringify({ guess }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}
