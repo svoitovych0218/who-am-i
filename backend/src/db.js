@@ -25,6 +25,12 @@ async function runMigrations() {
       display_name TEXT
     )
   `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS daily_words (
+      date DATE PRIMARY KEY,
+      word TEXT NOT NULL
+    )
+  `);
 }
 
 module.exports = { pool, checkConnection, runMigrations };
